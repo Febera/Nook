@@ -96,22 +96,3 @@ cargo run -p probe -- all --save | Tee-Object probe-output\log.txt
 | vortexscans | dados embutidos no `<script>` (`initialChapters`, todos os capítulos, datas exatas); páginas `img[data-reader-page-image]`; reserva por `api.vortexscans.org/api/query` | ✔ obra, capítulo e busca por título (ignora versões novel) |
 | roliascan | obra: HTML (`data-manga-id`, título, alternativo, capa, JSON-LD com tipo/status); capítulos: `/auth/manga-chapters` (JSON, datas relativas); páginas: `/auth/chapter-content` (imagens em `mangataro.yachts`) | ✔ The Boxer: 133 capítulos, 105 páginas no cap. 1 (respostas reais gravadas) |
 | comick.dev | busca: `api.comick.dev/v1.0/search/`; obra: dados embutidos na página (stream RSC); capas: `api.comick.dev/comic/{slug}/covers` | ✔ busca, nota, votos e 41 capas (Solo Leveling) |
-
-## Atualizando por patch
-
-A partir da v3, cada versão chega como um arquivo `.patch` (formato `git format-patch`).
-Na primeira vez, transforme a pasta em repositório com o estado atual:
-
-```powershell
-git init
-git add -A
-git commit -m "Etapa 0 v2 (base)"
-```
-
-Depois, para cada patch recebido:
-
-```powershell
-git am caminho\para\0001-....patch
-```
-
-Se o `git am` reclamar, use `git apply --3way caminho\para\arquivo.patch` e me avise.
