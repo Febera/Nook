@@ -1,0 +1,8 @@
+/target
+/probe-output
+**/*.rs.bk
+.DS_Store
+node_modules/
+/dist
+/src-tauri/gen/schemas
+*.patch

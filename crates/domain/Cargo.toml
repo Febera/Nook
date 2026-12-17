@@ -1,0 +1,20 @@
+[package]
+name = "domain"
+description = "Entidades e portas (traits) do leitor de mangás. Não conhece HTTP, banco nem Tauri."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+chrono.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

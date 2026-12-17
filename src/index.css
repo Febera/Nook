@@ -1,0 +1,29 @@
+/* Só procura classes em src/ (evita varrer fixtures HTML e target/). */
+@import "tailwindcss" source(".");
+
+@theme {
+  --color-bg: #0b0d12;
+  --color-panel: #141822;
+  --color-panel-2: #1b2030;
+  --color-line: #262c3d;
+  --color-muted: #8b93a7;
+  /* Destaque índigo: forte para preenchimentos, claro para texto/links, escuro para hover de botão. */
+  --color-accent: #6366f1;
+  --color-accent-2: #a5b4fc;
+  --color-accent-hover: #4f46e5;
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: #e6e8ee;
+  font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+}
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: #2a3042; border-radius: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
