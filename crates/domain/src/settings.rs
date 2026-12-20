@@ -20,6 +20,10 @@ pub struct AppSettings {
     pub notifications: bool,
     /// Intervalo da verificação automática de capítulos novos.
     pub check_interval_minutes: u32,
+    /// Apaga do cache as páginas de um mangá que ficou tanto tempo sem ser lido (0 = nunca).
+    pub cache_ttl_hours: u32,
+    /// Mostra o aviso quando o cache não comporta o capítulo inteiro.
+    pub cache_warnings: bool,
 }
 
 impl Default for AppSettings {
@@ -31,6 +35,8 @@ impl Default for AppSettings {
             cache_limit_mb: 100,
             notifications: true,
             check_interval_minutes: 30,
+            cache_ttl_hours: 24,
+            cache_warnings: true,
         }
     }
 }
@@ -39,6 +45,7 @@ impl AppSettings {
     pub const CACHE_MB: (u32, u32) = (50, 5000);
     pub const INTERVAL_MIN: (u32, u32) = (10, 24 * 60);
     pub const PRELOAD_MAX: u8 = 10;
+    pub const CACHE_TTL_H: (u32, u32) = (0, 24 * 30);
 
     /// Corrige valores fora da faixa (vindos da interface ou de um JSON editado).
     #[must_use]
@@ -49,6 +56,7 @@ impl AppSettings {
         self.check_interval_minutes = self
             .check_interval_minutes
             .clamp(Self::INTERVAL_MIN.0, Self::INTERVAL_MIN.1);
+        self.cache_ttl_hours = self.cache_ttl_hours.clamp(Self::CACHE_TTL_H.0, Self::CACHE_TTL_H.1);
         self
     }
 
@@ -66,6 +74,7 @@ mod tests {
         let s: AppSettings = serde_json::from_str(r#"{"shortcuts":false}"#).unwrap();
         assert!(!s.shortcuts);
         assert_eq!(s.cache_limit_mb, 100);
+        assert_eq!((s.cache_ttl_hours, s.cache_warnings), (24, true));
         let s = AppSettings {
             cache_limit_mb: 1,
             check_interval_minutes: 1,

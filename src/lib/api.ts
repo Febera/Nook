@@ -79,6 +79,8 @@ export interface ReaderPrefs {
   zoom: number;
   fit_width: boolean;
   keep_aspect: boolean;
+  /** Ao navegar, pula capítulos decimais (2.5, 2.1…): do 2 vai direto para o 3. */
+  skip_decimals: boolean;
 }
 
 export interface ResolvedPrefs {
@@ -117,6 +119,18 @@ export interface AppSettings {
   cache_limit_mb: number;
   notifications: boolean;
   check_interval_minutes: number;
+  /** Horas sem ler um mangá para apagar as páginas dele do cache (0 = nunca). */
+  cache_ttl_hours: number;
+  /** Avisa quando o cache não comporta o capítulo inteiro. */
+  cache_warnings: boolean;
+}
+
+export interface PrefetchReport {
+  total: number;
+  cached: number;
+  failed: number;
+  /** O cache não comporta o capítulo inteiro. */
+  no_room: boolean;
 }
 
 export interface CacheStats {
@@ -155,6 +169,9 @@ export const api = {
   updateStatus: () => invoke<UpdateStatus>("update_status"),
   openChapter: (id: number, number: number) => invoke<LibraryEntry>("open_chapter", { id, number }),
   finishChapter: (id: number, number: number) => invoke<LibraryEntry>("finish_chapter", { id, number }),
+  /** Baixa o capítulo inteiro para o cache (as `urls` vêm de `chapterPages`). */
+  prefetchChapter: (id: number, number: number, urls: string[]) =>
+    invoke<PrefetchReport>("prefetch_chapter", { id, number, urls }),
   setChapterRead: (id: number, number: number, read: boolean) =>
     invoke<MangaDetail>("set_chapter_read", { id, number, read }),
   getReaderPrefs: (id: number) => invoke<ResolvedPrefs>("get_reader_prefs", { id }),
@@ -214,14 +231,27 @@ export function formatReleaseShort(r: ReleaseDate | null): string {
   return r.kind === "approximate" ? `~${text}` : text;
 }
 
-/** Capítulos gratuitos em ordem crescente (ordem de leitura). */
-export function readableChapters(chapters: ChapterInfo[]): ChapterInfo[] {
-  return chapters.filter((c) => !c.locked).sort((a, b) => a.number - b.number);
+/**
+ * Capítulos gratuitos em ordem crescente (ordem de leitura).
+ * Com `skipDecimals`, os decimais (2.5) saem da lista — menos o `keep` (o capítulo que o
+ * usuário abriu à mão), para o leitor não perder a posição.
+ */
+export function readableChapters(
+  chapters: ChapterInfo[],
+  opts: { skipDecimals?: boolean; keep?: number } = {},
+): ChapterInfo[] {
+  return chapters
+    .filter((c) => !c.locked && (!opts.skipDecimals || Number.isInteger(c.number) || c.number === opts.keep))
+    .sort((a, b) => a.number - b.number);
 }
 
 /** O que o botão principal abre: capítulo atual não terminado, o seguinte ao último lido, ou o primeiro. */
-export function nextChapter(entry: LibraryEntry, chapters: ChapterInfo[]): { number: number; label: string } | null {
-  const free = readableChapters(chapters);
+export function nextChapter(
+  entry: LibraryEntry,
+  chapters: ChapterInfo[],
+  skipDecimals = false,
+): { number: number; label: string } | null {
+  const free = readableChapters(chapters, { skipDecimals, keep: entry.current_chapter ?? undefined });
   if (free.length === 0) return null;
   const cur = entry.current_chapter;
   if (cur != null && (entry.last_read == null || cur > entry.last_read) && free.some((c) => c.number === cur)) {

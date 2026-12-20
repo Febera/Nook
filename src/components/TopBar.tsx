@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { SearchOverlay } from "./SearchOverlay";
 
+const navClass = ({ isActive }: { isActive: boolean }) =>
+  `rounded-md px-3 py-1.5 ${isActive ? "bg-panel-2 text-white" : "text-muted hover:text-white"}`;
+
 /** Barra do topo. O campo de busca só abre a sobreposição; a página atual não muda. */
 export function TopBar() {
   const [searchOpen, setSearchOpen] = useState(false);
@@ -29,16 +32,8 @@ export function TopBar() {
           {[
             ["/", "Início"],
             ["/listas", "Listas"],
-            ["/configuracoes", "Configurações"],
           ].map(([to, label]) => (
-            <NavLink
-              key={to}
-              to={to}
-              end
-              className={({ isActive }) =>
-                `rounded-md px-3 py-1.5 ${isActive ? "bg-panel-2 text-white" : "text-muted hover:text-white"}`
-              }
-            >
+            <NavLink key={to} to={to} end className={navClass}>
               {label}
             </NavLink>
           ))}
@@ -51,6 +46,9 @@ export function TopBar() {
           <span>Buscar na biblioteca ou colar a URL de um mangá…</span>
           <kbd className="rounded border border-line px-1.5 py-0.5 text-[10px]">Ctrl K</kbd>
         </button>
+        <NavLink to="/configuracoes" end className={(s) => `justify-self-end text-sm ${navClass(s)}`}>
+          Configurações
+        </NavLink>
       </header>
       <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
     </>

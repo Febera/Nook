@@ -7,6 +7,7 @@ use domain::{
 };
 use serde::Serialize;
 use tauri::{AppHandle, State};
+use url::Url;
 
 use crate::state::AppState;
 use crate::updater::{self, UpdateGuard, UpdateStatus};
@@ -32,6 +33,18 @@ pub struct CacheStatsDto {
     pub limit: u64,
 }
 
+#[derive(Serialize)]
+pub struct PrefetchDto {
+    pub total: usize,
+    pub cached: usize,
+    pub failed: usize,
+    /// O cache não comporta o capítulo inteiro (o frontend mostra o aviso).
+    pub no_room: bool,
+}
+
+/// Páginas baixadas ao mesmo tempo quando um capítulo é carregado por inteiro.
+const PREFETCH_CONCURRENCY: usize = 4;
+
 type Res<T> = Result<T, AppError>;
 
 #[tauri::command]
@@ -56,7 +69,9 @@ pub async fn refresh_manga(state: State<'_, AppState>, id: MangaId) -> Res<Manga
 
 #[tauri::command]
 pub async fn remove_manga(state: State<'_, AppState>, id: MangaId) -> Res<()> {
-    state.library.remove(id).await
+    state.library.remove(id).await?;
+    state.images.purge_manga(id); // as páginas dele não servem mais
+    Ok(())
 }
 
 #[tauri::command]
@@ -109,7 +124,36 @@ pub fn update_status(guard: State<'_, UpdateGuard>) -> UpdateStatus {
 
 #[tauri::command]
 pub async fn open_chapter(state: State<'_, AppState>, id: MangaId, number: ChapterNumber) -> Res<LibraryEntry> {
-    state.library.open_chapter(id, number).await
+    let entry = state.library.open_chapter(id, number).await?;
+    state.trim_cache_behind(id, number).await;
+    Ok(entry)
+}
+
+/// Baixa o capítulo inteiro para o cache de uma vez (o leitor chama assim que recebe a lista de
+/// páginas). `urls` são as imagens já listadas por `chapter_pages`.
+#[tauri::command]
+pub async fn prefetch_chapter(
+    state: State<'_, AppState>,
+    id: MangaId,
+    number: ChapterNumber,
+    urls: Vec<String>,
+) -> Res<PrefetchDto> {
+    let urls: Vec<Url> = urls
+        .iter()
+        .filter_map(|u| Url::parse(u).ok())
+        .filter(|u| matches!(u.scheme(), "http" | "https"))
+        .collect();
+    let keep_from = state.cache_boundary(id, number).await;
+    let r = state
+        .images
+        .prefetch_chapter(id, number, keep_from, &urls, PREFETCH_CONCURRENCY)
+        .await;
+    Ok(PrefetchDto {
+        total: r.total,
+        cached: r.cached,
+        failed: r.failed,
+        no_room: r.no_room,
+    })
 }
 
 #[tauri::command]
@@ -159,6 +203,7 @@ pub async fn save_settings(
     let saved = state.library.save_settings(settings).await?;
     state.images.set_limit(saved.cache_limit_bytes());
     guard.set_interval(saved.check_interval_minutes);
+    state.purge_idle_cache(saved.cache_ttl_hours);
     Ok(saved)
 }
 

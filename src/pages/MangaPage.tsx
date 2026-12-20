@@ -97,7 +97,8 @@ function InfoColumn({
 }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const next = nextChapter(entry, chapters);
+  const prefs = useQuery({ queryKey: ["reader-prefs", entry.id], queryFn: () => api.getReaderPrefs(entry.id) });
+  const next = nextChapter(entry, chapters, prefs.data?.prefs.skip_decimals);
   const latest = chapters.find((c) => !c.locked);
 
   const refresh = useMutation({

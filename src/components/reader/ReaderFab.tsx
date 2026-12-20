@@ -79,6 +79,12 @@ export function ReaderFab({ resolved, onChange, onReset }: Props) {
             checked={p.keep_aspect}
             onChange={(v) => set({ keep_aspect: v })}
           />
+          <Toggle
+            label="Ignorar capítulos decimais"
+            hint="Ex.: 2.5 ou 2.1 — vai do 2 direto para o 3"
+            checked={p.skip_decimals}
+            onChange={(v) => set({ skip_decimals: v })}
+          />
 
           <button
             onClick={onReset}

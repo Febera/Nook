@@ -1,9 +1,11 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use application::LibraryService;
+use std::time::Duration;
+
+use application::{LibraryService, cache_policy};
 use async_trait::async_trait;
-use domain::SourceError;
+use domain::{ChapterNumber, MangaId, SourceError};
 use infra_sources::{Comick, HttpClient, Sources, images};
 use infra_storage::{Downloader, ImageCache, SqliteRepository};
 use url::Url;
@@ -47,5 +49,36 @@ impl AppState {
             library,
             images: Arc::new(images),
         })
+    }
+}
+
+impl AppState {
+    /// Capítulo mais antigo do mangá que ainda deve ficar no cache ao ler `current`
+    /// (`None` = nada para soltar). Respeita "ignorar capítulos decimais" do mangá.
+    pub async fn cache_boundary(&self, id: MangaId, current: ChapterNumber) -> Option<ChapterNumber> {
+        let (_, chapters) = self.library.get(id).await.ok()?;
+        let skip_decimals = self.library.reader_prefs(id).await.ok()?.prefs.skip_decimals;
+        let numbers: Vec<ChapterNumber> = chapters.iter().filter(|c| !c.locked).map(|c| c.number).collect();
+        let order = cache_policy::reading_order(numbers, skip_decimals, current);
+        cache_policy::keep_from(&order, current, cache_policy::KEEP_BEHIND)
+    }
+
+    /// Ao abrir o capítulo `current`: apaga do cache os que ficaram para trás da margem.
+    pub async fn trim_cache_behind(&self, id: MangaId, current: ChapterNumber) {
+        if let Some(boundary) = self.cache_boundary(id, current).await {
+            let n = self.images.evict_chapters_before(id, boundary);
+            if n > 0 {
+                tracing::info!(%id, chapters = n, %boundary, "cache: capítulos para trás apagados");
+            }
+        }
+    }
+
+    /// Apaga as páginas dos mangás parados há mais de `ttl_hours` (0 = desligado).
+    pub fn purge_idle_cache(&self, ttl_hours: u32) -> usize {
+        if ttl_hours == 0 {
+            return 0;
+        }
+        self.images
+            .purge_idle(Duration::from_secs(u64::from(ttl_hours) * 3600))
     }
 }

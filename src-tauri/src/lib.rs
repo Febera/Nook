@@ -1,6 +1,7 @@
 //! Raiz de composição: monta fontes, banco e cache e expõe tudo ao frontend.
 
 mod commands;
+mod janitor;
 mod protocol;
 mod state;
 mod tray;
@@ -31,6 +32,7 @@ pub fn run() {
             app.manage(state);
             tray::setup(app.handle())?;
             updater::spawn(app.handle().clone());
+            janitor::spawn(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -48,6 +50,7 @@ pub fn run() {
             commands::check_updates_now,
             commands::update_status,
             commands::open_chapter,
+            commands::prefetch_chapter,
             commands::finish_chapter,
             commands::set_chapter_read,
             commands::get_reader_prefs,

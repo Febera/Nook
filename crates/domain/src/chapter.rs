@@ -22,6 +22,11 @@ impl ChapterNumber {
     pub fn value(self) -> f64 {
         self.0
     }
+
+    /// `true` para capítulos inteiros (2, 3); `false` para decimais (2.5, 196.9).
+    pub fn is_whole(self) -> bool {
+        self.0.fract() == 0.0
+    }
 }
 
 impl Eq for ChapterNumber {}

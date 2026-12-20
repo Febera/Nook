@@ -6,5 +6,5 @@
 pub mod image_cache;
 pub mod sqlite_repo;
 
-pub use image_cache::{CacheStats, Downloader, ImageCache};
+pub use image_cache::{CacheStats, Downloader, ImageCache, PrefetchReport};
 pub use sqlite_repo::SqliteRepository;

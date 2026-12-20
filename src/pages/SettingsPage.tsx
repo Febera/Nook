@@ -6,6 +6,7 @@ import { Toggle } from "../components/Toggle";
 
 const CACHE_OPTIONS = [50, 100, 250, 500, 1000, 2000, 5000];
 const INTERVAL_OPTIONS = [15, 30, 60, 120, 240, 720];
+const TTL_OPTIONS = [0, 6, 12, 24, 48, 72, 168];
 
 /** Configurações globais. Cada mudança é salva e aplicada na hora. */
 export function SettingsPage() {
@@ -55,6 +56,12 @@ export function SettingsPage() {
           checked={data.reader.keep_aspect}
           onChange={(v) => setReader({ keep_aspect: v })}
         />
+        <Toggle
+          label="Ignorar capítulos decimais"
+          hint="Ex.: 2.5 ou 2.1 — vai do 2 direto para o 3"
+          checked={data.reader.skip_decimals}
+          onChange={(v) => setReader({ skip_decimals: v })}
+        />
       </Section>
 
       <Section title="Navegação">
@@ -97,7 +104,10 @@ export function SettingsPage() {
         />
       </Section>
 
-      <Section title="Cache de imagens" hint="Capas e páginas ficam no disco; as menos usadas saem quando passa do limite.">
+      <Section
+        title="Cache de imagens"
+        hint="Capas e páginas ficam no disco. O capítulo inteiro é baixado ao abrir; os que ficam 2 ou mais capítulos para trás saem sozinhos, e as menos usadas saem quando passa do limite."
+      >
         <Row label="Tamanho máximo">
           <Select
             value={data.cache_limit_mb}
@@ -105,6 +115,22 @@ export function SettingsPage() {
             onChange={(mb) => set({ cache_limit_mb: mb })}
           />
         </Row>
+        <Row
+          label="Apagar páginas de mangás parados"
+          hint="Mangá sem ser lido por esse tempo perde as páginas do cache (capas ficam)"
+        >
+          <Select
+            value={data.cache_ttl_hours}
+            options={TTL_OPTIONS.map((h) => [h, h === 0 ? "nunca" : h < 48 ? `${h} h` : `${h / 24} dias`])}
+            onChange={(h) => set({ cache_ttl_hours: h })}
+          />
+        </Row>
+        <Toggle
+          label="Avisar quando o cache não comporta o capítulo"
+          hint="Aviso no rodapé: o capítulo é lido normalmente, mas pode carregar durante a leitura"
+          checked={data.cache_warnings}
+          onChange={(v) => set({ cache_warnings: v })}
+        />
         <CacheRow />
       </Section>
     </main>

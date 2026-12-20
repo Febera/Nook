@@ -202,6 +202,10 @@ pub struct ReaderPrefs {
     pub fit_width: bool,
     /// Mantém a proporção original da imagem. Desligado: cada página ocupa a altura da tela.
     pub keep_aspect: bool,
+    /// Ao navegar, ignora capítulos decimais (2.5, 2.1…): do 2 vai direto para o 3.
+    /// `serde(default)`: ajustes salvos antes desta opção continuam válidos.
+    #[serde(default)]
+    pub skip_decimals: bool,
 }
 
 impl Default for ReaderPrefs {
@@ -211,6 +215,7 @@ impl Default for ReaderPrefs {
             zoom: 60,
             fit_width: false,
             keep_aspect: true,
+            skip_decimals: false,
         }
     }
 }

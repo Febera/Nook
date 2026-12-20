@@ -52,8 +52,9 @@ export function ReaderPage() {
   if (detail.error || !detail.data) return <p className="p-6 text-red-400">{errorMessage(detail.error)}</p>;
   if (prefsQ.error || !prefsQ.data) return <p className="p-6 text-red-400">{errorMessage(prefsQ.error)}</p>;
 
-  const chapters = readableChapters(detail.data.chapters);
   const prefs = prefsQ.data.prefs;
+  // "Ignorar capítulos decimais": do 2 vai para o 3 (um decimal aberto à mão continua na lista).
+  const chapters = readableChapters(detail.data.chapters, { skipDecimals: prefs.skip_decimals, keep: start });
   const Reader = prefs.mode === "chapter" ? ChapterReader : InfiniteReader;
 
   return (
@@ -152,6 +153,29 @@ function pagesQuery(id: number, n: number, source: SourceId) {
 
 function usePages(id: number, n: number | undefined, source: SourceId) {
   return useQuery({ ...pagesQuery(id, n ?? 0, source), enabled: n != null });
+}
+
+/**
+ * Carrega o capítulo inteiro no cache assim que a lista de páginas chega, para não haver
+ * carregamento no meio da leitura. Se o cache não comporta o capítulo, avisa (uma vez por
+ * capítulo), a menos que os avisos estejam desligados nas Configurações.
+ */
+function usePrefetch(id: number, n: number, images: string[] | undefined) {
+  const warn = useRef(true);
+  warn.current = useSettings().data?.cache_warnings ?? true;
+  const warned = useRef(new Set<number>());
+
+  useEffect(() => {
+    if (!images || images.length === 0) return;
+    api
+      .prefetchChapter(id, n, images)
+      .then((r) => {
+        if (!r.no_room || !warn.current || warned.current.has(n)) return;
+        warned.current.add(n);
+        toast("Espaço no cache indisponível para carregar todo o capítulo");
+      })
+      .catch((e) => console.debug("[cache] não consegui carregar o capítulo inteiro", e));
+  }, [id, n, images]);
 }
 
 function neighbors(chapters: ChapterInfo[], n: number) {
@@ -301,6 +325,7 @@ function ChapterReader({ entry, chapters, start, prefs, progress }: ReaderProps)
   const qc = useQueryClient();
   const { prev, next } = neighbors(chapters, start);
   const pages = usePages(entry.id, start, entry.source);
+  usePrefetch(entry.id, start, pages.data?.images);
 
   const go = useCallback(
     (n: number) => navigate(readerPath(entry.id, n), { replace: true }),
@@ -461,6 +486,7 @@ function ChapterBlock({
   register: (el: HTMLElement | null) => void;
 }) {
   const pages = usePages(id, number, source);
+  usePrefetch(id, number, pages.data?.images);
   const endRef = useInView<HTMLDivElement>(() => onFinish(number), FINISH_MARGIN, !!pages.data);
 
   return (
