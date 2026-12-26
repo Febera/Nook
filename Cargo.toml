@@ -36,6 +36,7 @@ infer = "0.19"
 tempfile = "3"
 percent-encoding = "2"
 tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-autostart = "2"
 tauri-plugin-notification = "2"
 tauri-build = "2"
 anyhow = "1"

@@ -3,6 +3,7 @@
 mod commands;
 mod janitor;
 mod protocol;
+mod startup;
 mod state;
 mod tray;
 mod updater;
@@ -19,6 +20,10 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec![startup::AUTOSTART_ARG]),
+        ))
         .manage(updater::UpdateGuard::default())
         .on_window_event(tray::on_window_event)
         .register_asynchronous_uri_scheme_protocol(protocol::SCHEME, |ctx, request, responder| {
@@ -31,6 +36,15 @@ pub fn run() {
             let state = tauri::async_runtime::block_on(state::AppState::build(&data_dir, &cache_dir))?;
             app.manage(state);
             tray::setup(app.handle())?;
+
+            // A janela nasce escondida (`visible: false`): aparece aqui, a menos que o Windows
+            // tenha aberto o app e o usuário prefira começar só na bandeja.
+            let settings = tauri::async_runtime::block_on(app.state::<state::AppState>().library.settings())
+                .unwrap_or_default();
+            startup::apply_autostart(app.handle(), settings.start_with_windows);
+            if !(startup::launched_by_windows() && settings.start_minimized) {
+                tray::show_main(app.handle());
+            }
             updater::spawn(app.handle().clone());
             janitor::spawn(app.handle().clone());
             Ok(())

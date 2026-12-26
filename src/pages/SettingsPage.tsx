@@ -88,6 +88,23 @@ export function SettingsPage() {
         </Row>
       </Section>
 
+      <Section title="Inicialização">
+        <Toggle
+          label="Iniciar com o Windows"
+          hint="O app abre quando você entra no Windows e segue procurando capítulos novos"
+          checked={data.start_with_windows}
+          onChange={(v) => set({ start_with_windows: v, start_minimized: v ? data.start_minimized : false })}
+        />
+        {data.start_with_windows && (
+          <Toggle
+            label="Iniciar minimizado na bandeja"
+            hint="Quando aberto pelo Windows, mostra só o ícone da bandeja. Abrir o app você mesmo sempre mostra a janela."
+            checked={data.start_minimized}
+            onChange={(v) => set({ start_minimized: v })}
+          />
+        )}
+      </Section>
+
       <Section title="Atualizações">
         <Row label="Procurar capítulos novos a cada">
           <Select

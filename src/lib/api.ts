@@ -123,6 +123,10 @@ export interface AppSettings {
   cache_ttl_hours: number;
   /** Avisa quando o cache não comporta o capítulo inteiro. */
   cache_warnings: boolean;
+  /** Abre o app junto com o Windows. */
+  start_with_windows: boolean;
+  /** Aberto pelo Windows, vai direto para a bandeja (sem janela). */
+  start_minimized: boolean;
 }
 
 export interface PrefetchReport {

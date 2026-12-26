@@ -278,3 +278,37 @@ fn rolia_chapter_page_and_content_api() {
     // A página do capítulo (HTML) também traz o id; usado para validar o formato do link.
     assert!(fixture("real-rolia-chapter.html").contains(r#"data-chapter-id="63133""#));
 }
+
+#[test]
+fn webtoons_title_with_coin_inside_is_not_locked() {
+    let u = url("https://www.webtoons.com/en/fantasy/x/list?title_no=1&page=1");
+    let html = r#"<ul id="_listUl">
+      <li class="_episodeItem" data-episode-no="7"><a href="/en/fantasy/x/ep-7/viewer?title_no=1&episode_no=7">
+        <span class="subj"><span>[7] Coincidence</span></span><span class="date">Jan 1, 2026</span></a></li>
+      <li class="_episodeItem" data-episode-no="8"><a href="/en/fantasy/x/ep-8/viewer?title_no=1&episode_no=8">
+        <span class="subj"><span>[8] Paid</span></span><span class="ico_fp">FP</span><span class="date">Jan 2, 2026</span></a></li>
+    </ul>"#;
+    let page = webtoons::parse_list_page(html, &u, now(), false).unwrap();
+    let locked: Vec<bool> = page.episodes.iter().map(|e| e.locked).collect();
+    assert_eq!(locked, vec![false, true], "só o ícone de Fast Pass conta, não o texto do título");
+}
+
+#[test]
+fn webtoons_canvas_starts_at_one_and_is_never_locked() {
+    assert!(webtoons::is_canvas(&url("https://www.webtoons.com/en/canvas/the-raven-king/list?title_no=722886")));
+    assert!(!webtoons::is_canvas(&url("https://www.webtoons.com/en/action/omniscient-reader/list?title_no=2154")));
+
+    let ep = |n: f64, locked: bool| domain::ChapterInfo {
+        number: domain::ChapterNumber::new(n).unwrap(),
+        title: None,
+        url: url(&format!("https://www.webtoons.com/en/canvas/x/ep/viewer?title_no=1&episode_no={n}")),
+        released: None,
+        locked,
+    };
+    let mut chapters = vec![ep(70.0, true), ep(4.0, false), ep(5.0, true), ep(61.0, false)];
+    webtoons::renumber_canvas(&mut chapters);
+    let numbers: Vec<f64> = chapters.iter().map(|c| c.number.value()).collect();
+    assert_eq!(numbers, vec![67.0, 1.0, 2.0, 58.0], "o 4 vira 1; a distância entre os demais é mantida");
+    assert!(chapters.iter().all(|c| !c.locked));
+    assert!(chapters[1].url.as_str().ends_with("episode_no=4"), "a URL não muda");
+}

@@ -9,6 +9,7 @@ use serde::Serialize;
 use tauri::{AppHandle, State};
 use url::Url;
 
+use crate::startup;
 use crate::state::AppState;
 use crate::updater::{self, UpdateGuard, UpdateStatus};
 
@@ -196,6 +197,7 @@ pub async fn get_settings(state: State<'_, AppState>) -> Res<AppSettings> {
 /// Salva e aplica na hora: limite do cache e intervalo da verificação.
 #[tauri::command]
 pub async fn save_settings(
+    app: AppHandle,
     state: State<'_, AppState>,
     guard: State<'_, UpdateGuard>,
     settings: AppSettings,
@@ -204,6 +206,7 @@ pub async fn save_settings(
     state.images.set_limit(saved.cache_limit_bytes());
     guard.set_interval(saved.check_interval_minutes);
     state.purge_idle_cache(saved.cache_ttl_hours);
+    startup::apply_autostart(&app, saved.start_with_windows);
     Ok(saved)
 }
 

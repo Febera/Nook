@@ -6,6 +6,10 @@
 //!
 //! O número do capítulo usado no app é o `episode_no` (sequencial e estável);
 //! o texto do site ("(S2) Ep. 314 - ...") vai em `title`.
+//!
+//! Exceção, o Canvas (`/canvas/` ou `/challenge/`): ali o `episode_no` é um contador interno do
+//! site e o primeiro episódio visível pode ser o 4 (os 1–3 foram apagados), então a numeração
+//! é refeita para começar em 1 (veja [`renumber_canvas`]). Canvas não tem episódios pagos.
 
 use std::collections::BTreeMap;
 
@@ -142,6 +146,9 @@ impl ChapterSource for Webtoons {
         if info.chapters.is_empty() {
             return Err(SourceError::Parse("webtoons: nenhum episódio encontrado".into()));
         }
+        if is_canvas(&list_url) {
+            renumber_canvas(&mut info.chapters);
+        }
         info.normalize_chapters();
         Ok(info)
     }
@@ -149,6 +156,30 @@ impl ChapterSource for Webtoons {
     async fn pages(&self, chapter_url: &Url) -> Result<ChapterPages, SourceError> {
         let html = self.http.fetch_html(chapter_url, Some(&self.base)).await?;
         parse_pages(&html, chapter_url, &self.base)
+    }
+}
+
+/// A obra é do Canvas (publicada por criadores, sempre gratuita)?
+pub fn is_canvas(url: &Url) -> bool {
+    url.path().split('/').any(|s| s == "canvas" || s == "challenge")
+}
+
+/// Canvas: o `episode_no` não é a contagem que o leitor vê (o primeiro episódio pode ser o 4),
+/// então o primeiro episódio passa a ser o capítulo 1 e os demais mantêm a distância entre eles
+/// (episódios novos só aumentam o número, sem mexer nos antigos). Também desmarca "pago":
+/// o Canvas não tem Fast Pass nem episódios por moeda.
+///
+/// Só os números mudam: a `url` de cada episódio continua com o `episode_no` original.
+pub fn renumber_canvas(chapters: &mut [ChapterInfo]) {
+    let Some(first) = chapters.iter().map(|c| c.number).min() else {
+        return;
+    };
+    let offset = first.value() - 1.0;
+    for c in chapters {
+        c.locked = false;
+        if let Some(n) = ChapterNumber::new(c.number.value() - offset) {
+            c.number = n;
+        }
     }
 }
 
@@ -232,8 +263,14 @@ pub fn parse_list_page(html: &str, url: &Url, now: DateTime<Utc>, with_meta: boo
             .map(text_of)
             .next()
             .unwrap_or_else(|| text_of(li));
-        // Episódios Fast Pass/pagos aparecem com ícones/classes próprios.
-        let inner = li.html().to_lowercase();
+        // Episódios Fast Pass/pagos aparecem com ícones/classes próprios. Só as classes entram na
+        // conta: o HTML inteiro incluía o título ("Coincidence" tem "coin") e endereços de imagem.
+        let classes = std::iter::once(li.value().attr("class"))
+            .chain(li.select(&sel("*")).map(|e| e.value().attr("class")))
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .to_lowercase();
         let locked = [
             "fast_pass",
             "fastpass",
@@ -244,7 +281,7 @@ pub fn parse_list_page(html: &str, url: &Url, now: DateTime<Utc>, with_meta: boo
             "coin",
         ]
         .iter()
-        .any(|m| inner.contains(m));
+        .any(|m| classes.contains(m));
         episodes.push(ChapterInfo {
             number,
             title,

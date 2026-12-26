@@ -24,6 +24,10 @@ pub struct AppSettings {
     pub cache_ttl_hours: u32,
     /// Mostra o aviso quando o cache não comporta o capítulo inteiro.
     pub cache_warnings: bool,
+    /// Abre o app junto com o Windows.
+    pub start_with_windows: bool,
+    /// Quando aberto pelo Windows, vai direto para a bandeja (sem mostrar a janela).
+    pub start_minimized: bool,
 }
 
 impl Default for AppSettings {
@@ -37,6 +41,8 @@ impl Default for AppSettings {
             check_interval_minutes: 30,
             cache_ttl_hours: 24,
             cache_warnings: true,
+            start_with_windows: false,
+            start_minimized: false,
         }
     }
 }
